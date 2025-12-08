@@ -2,55 +2,56 @@ var express = require('express');
 var router = express.Router();
 
 /* GET home page. */
-router.get('/', function(req, res, next){
+router.get('/', async function(req, res, next) {
   try {
-    req.db.query('SELECT * FROM todos;', (err, results) => {
-      if (err) {
-        console.error('Error fetching todos:', err);
-        return res.status(500).send('Error fetching todos');
-      }
-      res.render('index', { title: 'My Simple TODO', todos: results });
+// 1. Fetch Menu Items
+req.db.query('SELECT * FROM menu_items WHERE is_available = 1', (err, menuResults) => {
+  if (err) {
+    console.error('Error fetching menu:', err);
+  return next(err);
+}
+
+// 2. Fetch Recent Comments
+req.db.query('SELECT * FROM customer_comments ORDER BY submission_date DESC LIMIT 5', (err, commentResults) => {
+  if (err) {
+    console.error('Error fetching comments:', err);
+  return next(err);
+}
+
+// 3. Render the landingPage
+res.render('landingPage', { 
+title: 'Downtown Donuts', 
+menuItems: menuResults, 
+comments: commentResults 
     });
-  } catch (error) {
-    console.error('Error fetching items:', error);
-    res.status(500).send('Error fetching items');
+  });
+});
+
+} catch (error) {
+  console.error('System error:', error);
+  next(error);
   }
 });
 
-router.post('/create', function (req, res, next) {
-    const { task } = req.body;
-    try {
-      req.db.query('INSERT INTO todos (task) VALUES (?);', [task], (err, results) => {
-        if (err) {
-          console.error('Error adding todo:', err);
-          return res.status(500).send('Error adding todo');
-        }
-        console.log('Todo added successfully:', results);
-        // Redirect to the home page after adding
-        res.redirect('/');
-      });
-    } catch (error) {
-      console.error('Error adding todo:', error);
-      res.status(500).send('Error adding todo');
-    }
+/* POST new comment. */
+router.post('/submit-comment', function (req, res, next) {
+const { name, comment } = req.body; 
+try {
+// Defaulting rating to 5
+const query = 'INSERT INTO customer_comments (customer_name, comment_text, rating) VALUES (?, ?, 5)';
+req.db.query(query, [name, comment], (err, results) => {
+  if (err) {
+    console.error('Error posting comment:', err);
+  return res.status(500).send('Error posting comment');
+  }
+// Refresh the page to show the new comment
+  res.redirect('/');
 });
 
-router.post('/delete', function (req, res, next) {
-    const { id } = req.body;
-    try {
-      req.db.query('DELETE FROM todos WHERE id = ?;', [id], (err, results) => {
-        if (err) {
-          console.error('Error deleting todo:', err);
-          return res.status(500).send('Error deleting todo');
-        }
-        console.log('Todo deleted successfully:', results);
-        // Redirect to the home page after deletion
-        res.redirect('/');
-    });
-    }catch (error) {
-        console.error('Error deleting todo:', error);
-        res.status(500).send('Error deleting todo:');
-    }
+} catch (error) {
+  console.error('Error posting comment:', error);
+  res.status(500).send('Error posting comment');
+  }
 });
 
 module.exports = router;
